@@ -1,4 +1,4 @@
-CFLAGS=-Wall -Wextra -std=c11 -pedantic -ggdb -O0 -fno-strict-aliasing
+CFLAGS=-Wall -Wextra -std=c11 -pedantic -ggdb -O3 -fno-strict-aliasing
 LIBS=-lX11
 
 x11fidget: main.c

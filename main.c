@@ -1,5 +1,6 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -7,7 +8,7 @@
 
 #define WIDTH 800
 #define HEIGHT 600
-size_t PIXEL_COUNT = (size_t)WIDTH * HEIGHT;
+static const size_t PIXEL_COUNT = (size_t)WIDTH * HEIGHT;
 
 static uint32_t *pixels;
 
@@ -78,7 +79,7 @@ int main(void) {
         return 1;
     }
 
-    printf("display = %p\n", display);
+    printf("display = %p\n", (void *) display);
 
     Window window = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0,
                                         0, WIDTH, HEIGHT, 0, 0, 0);
@@ -97,16 +98,10 @@ int main(void) {
         XCreateImage(display, wa.visual, wa.depth, ZPixmap, 0, (char *)pixels,
                      WIDTH, HEIGHT, 32, WIDTH * sizeof(*pixels));
 
-    printf("image = %p\n", image);
+    printf("image = %p\n", (void *)image);
 
     GC gc = XCreateGC(display, window, 0, NULL);
-    printf("gc = %p\n", gc);
-
-    Atom type = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
-    Atom dialog = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DIALOG", False);
-    // Ask X server to open as a flowting window
-    XChangeProperty(display, window, type, XA_ATOM, 32, PropModeReplace,
-                    (unsigned char *)&dialog, 1);
+    printf("gc = %p\n", (void *)gc);
 
     Atom wm_delete_window = XInternAtom(display, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(display, window, &wm_delete_window, 1);
@@ -114,8 +109,8 @@ int main(void) {
     XStoreName(display, window, "My Window");
     XMapWindow(display, window);
 
+    uint32_t frame_count = 0;
     bool quit = 0;
-    int frame_count = 0;
     while (!quit) {
         while (XPending(display) > 0) {
             XEvent event = {0};
@@ -136,8 +131,7 @@ int main(void) {
                 }
             } break;
 
-            default: {
-            }
+            default: {}
             }
         }
 
@@ -152,9 +146,11 @@ int main(void) {
             setHUE(&pixels[i], hue, sat, val, 255);
         }
         XPutImage(display, window, gc, image, 0, 0, 0, 0, WIDTH, HEIGHT);
-        frame_count++;
+        if (++frame_count > 360) frame_count = 0;
+        XFlush(display);
     }
 
+    XDestroyImage(image);
     XFreeGC(display, gc);
     XDestroyWindow(display, window);
     XCloseDisplay(display);
