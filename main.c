@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 199309L
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -5,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
 #define WIDTH 800
 #define HEIGHT 600
@@ -109,7 +111,9 @@ int main(void) {
     XStoreName(display, window, "My Window");
     XMapWindow(display, window);
 
+    struct timespec ts = { 0, 16*1000*1000 }; // ~60 fps
     uint32_t frame_count = 0;
+    bool should_redraw = true;
     bool quit = 0;
     while (!quit) {
         while (XPending(display) > 0) {
@@ -117,10 +121,15 @@ int main(void) {
             XNextEvent(display, &event);
             switch (event.type) {
 
+            case Expose: {
+              should_redraw = true;
+              break;
+            }
+
             case KeyPress: {
                 switch (XLookupKeysym(&event.xkey, 0)) {
-                case 'q':
-                    quit = True;
+                case XK_q:
+                    quit = true;
                     break;
                 }
             } break;
@@ -135,19 +144,23 @@ int main(void) {
             }
         }
 
-        for (size_t i = 0; i < PIXEL_COUNT; ++i) {
-            size_t y = (size_t)i / WIDTH;
-            size_t x = (size_t)i % WIDTH;
+        if(should_redraw) {
+          for (size_t i = 0; i < PIXEL_COUNT; ++i) {
+              size_t y = (size_t)i / WIDTH;
+              size_t x = (size_t)i % WIDTH;
 
-            size_t hue = (x * 360) / WIDTH + frame_count;
-            size_t sat = 255 - (y * 255) / HEIGHT;
-            size_t val = 255;
+              // TODO: we should compute hue per column and sat per row.
+              size_t hue = (x * 360) / WIDTH + frame_count;
+              size_t sat = 255 - (y * 255) / HEIGHT;
+              size_t val = 255;
 
-            setHUE(&pixels[i], hue, sat, val, 255);
+              setHUE(&pixels[i], hue, sat, val, 255);
+          }
+          XPutImage(display, window, gc, image, 0, 0, 0, 0, WIDTH, HEIGHT);
+          if (++frame_count > 360) frame_count = 0;
+          XFlush(display);
         }
-        XPutImage(display, window, gc, image, 0, 0, 0, 0, WIDTH, HEIGHT);
-        if (++frame_count > 360) frame_count = 0;
-        XFlush(display);
+        nanosleep(&ts, NULL);
     }
 
     XDestroyImage(image);
