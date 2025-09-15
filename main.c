@@ -1,3 +1,4 @@
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -11,16 +12,17 @@ size_t PIXEL_COUNT = (size_t)WIDTH * HEIGHT;
 static uint32_t *pixels;
 
 static inline uint8_t clamp8(int x) {
-    if (x < 0) return 0;
-    if (x > 255) return 255;
+    if (x < 0)
+        return 0;
+    if (x > 255)
+        return 255;
     return (uint8_t)x;
 }
 
-static inline void setRGB(uint32_t *pixel, uint8_t R, uint8_t G, uint8_t B, uint8_t A) {
-    *pixel = (uint32_t)B
-           | ((uint32_t)G << 8)
-           | ((uint32_t)R << 16)
-           | ((uint32_t)A << 24);
+static inline void setRGB(uint32_t *pixel, uint8_t R, uint8_t G, uint8_t B,
+                          uint8_t A) {
+    *pixel = (uint32_t)B | ((uint32_t)G << 8) | ((uint32_t)R << 16) |
+             ((uint32_t)A << 24);
 }
 
 void setHUE(uint32_t *pixel, uint16_t H, uint8_t S, uint8_t V, uint8_t A) {
@@ -29,17 +31,36 @@ void setHUE(uint32_t *pixel, uint16_t H, uint8_t S, uint8_t V, uint8_t A) {
 
     int C = (v * s + 127) / 255;
     int hp = h % 120;
-    int d  = 60 - (hp > 60 ? hp - 60 : 60 - hp);
-    int X  = (C * d) / 60;
-    int m  = v - C;
+    int d = 60 - (hp > 60 ? hp - 60 : 60 - hp);
+    int X = (C * d) / 60;
+    int m = v - C;
 
     int r1, g1, b1;
-    if (h < 60)       { r1 = C; g1 = X; b1 = 0; }
-    else if (h < 120) { r1 = X; g1 = C; b1 = 0; }
-    else if (h < 180) { r1 = 0; g1 = C; b1 = X; }
-    else if (h < 240) { r1 = 0; g1 = X; b1 = C; }
-    else if (h < 300) { r1 = X; g1 = 0; b1 = C; }
-    else              { r1 = C; g1 = 0; b1 = X; }
+    if (h < 60) {
+        r1 = C;
+        g1 = X;
+        b1 = 0;
+    } else if (h < 120) {
+        r1 = X;
+        g1 = C;
+        b1 = 0;
+    } else if (h < 180) {
+        r1 = 0;
+        g1 = C;
+        b1 = X;
+    } else if (h < 240) {
+        r1 = 0;
+        g1 = X;
+        b1 = C;
+    } else if (h < 300) {
+        r1 = X;
+        g1 = 0;
+        b1 = C;
+    } else {
+        r1 = C;
+        g1 = 0;
+        b1 = X;
+    }
 
     uint8_t R = clamp8(r1 + m);
     uint8_t G = clamp8(g1 + m);
@@ -53,21 +74,14 @@ int main(void) {
     Display *display = XOpenDisplay(NULL);
 
     if (display == NULL) {
-      fprintf(stderr, "ERROR: could not open the default display\n");
-      return 1;
+        fprintf(stderr, "ERROR: could not open the default display\n");
+        return 1;
     }
 
     printf("display = %p\n", display);
 
-    Window window = XCreateSimpleWindow(display,
-                                        XDefaultRootWindow(display),
-                                        0,
-                                        0,
-                                        WIDTH,
-                                        HEIGHT,
-                                        0,
-                                        0,
-                                        0);
+    Window window = XCreateSimpleWindow(display, XDefaultRootWindow(display), 0,
+                                        0, WIDTH, HEIGHT, 0, 0, 0);
     XWindowAttributes wa = {0};
     XGetWindowAttributes(display, window, &wa);
 
@@ -75,24 +89,24 @@ int main(void) {
 
     pixels = malloc(PIXEL_COUNT * sizeof *pixels);
     if (!pixels) {
-      fprintf(stderr, "ERROR: Could not allocate memory for pixels\n");
-      return 1;
+        fprintf(stderr, "ERROR: Could not allocate memory for pixels\n");
+        return 1;
     }
 
-
-    XImage *image = XCreateImage(display,
-                                 wa.visual,
-                                 wa.depth,
-                                 ZPixmap, 0,
-                                 (char *)pixels,
-                                 WIDTH, HEIGHT,
-                                 32,
-                                 WIDTH * sizeof(*pixels));
+    XImage *image =
+        XCreateImage(display, wa.visual, wa.depth, ZPixmap, 0, (char *)pixels,
+                     WIDTH, HEIGHT, 32, WIDTH * sizeof(*pixels));
 
     printf("image = %p\n", image);
 
     GC gc = XCreateGC(display, window, 0, NULL);
     printf("gc = %p\n", gc);
+
+    Atom type = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
+    Atom dialog = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DIALOG", False);
+    // Ask X server to open as a flowting window
+    XChangeProperty(display, window, type, XA_ATOM, 32, PropModeReplace,
+                    (unsigned char *)&dialog, 1);
 
     Atom wm_delete_window = XInternAtom(display, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(display, window, &wm_delete_window, 1);
@@ -122,7 +136,8 @@ int main(void) {
                 }
             } break;
 
-            default: {}
+            default: {
+            }
             }
         }
 
